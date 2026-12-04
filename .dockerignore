@@ -1,0 +1,8 @@
+**/node_modules
+app/dist
+chroma_db
+uploaded_docs
+__pycache__
+.env
+.git
+Images

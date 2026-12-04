@@ -1,3 +1,13 @@
+---
+title: Nexora
+emoji: 📚
+colorFrom: yellow
+colorTo: red
+sdk: docker
+app_port: 7860
+pinned: false
+---
+
 # Nexora · RAG Book Assistant 📚🪡
 
 <div align="center">
