@@ -40,11 +40,16 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Enable CORS for local development
+# CORS: comma-separated ALLOWED_ORIGINS env var, defaults to "*" for local dev.
+# The deployed app serves the frontend from the same origin, so CORS isn't needed there.
+ALLOWED_ORIGINS = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "25"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=ALLOWED_ORIGINS,
+    # Browsers reject credentials with a wildcard origin, so only enable them for explicit origins
+    allow_credentials="*" not in ALLOWED_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -163,18 +168,33 @@ def get_status():
 @app.post("/api/upload")
 async def upload_pdf(file: UploadFile = File(...)):
     """Upload a PDF book, parse pages with PyPDFLoader, and return metadata."""
-    if not file.filename.lower().endswith(".pdf"):
+    # Strip any directory parts so a crafted filename can't write outside UPLOAD_DIR
+    safe_name = os.path.basename((file.filename or "").replace("\\", "/")) or "document.pdf"
+    if not safe_name.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Only PDF files are supported."
         )
 
+    content = await file.read()
+    file_size = len(content)
+    if file_size == 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The uploaded file is empty.")
+    if file_size > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File is too large. Maximum size is {MAX_UPLOAD_MB} MB."
+        )
+    if not content.startswith(b"%PDF"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This file doesn't look like a valid PDF."
+        )
+
     doc_id = str(uuid.uuid4())
-    saved_path = os.path.join(UPLOAD_DIR, f"{doc_id}_{file.filename}")
+    saved_path = os.path.join(UPLOAD_DIR, f"{doc_id}_{safe_name}")
 
     try:
-        content = await file.read()
-        file_size = len(content)
 
         with open(saved_path, "wb") as f:
             f.write(content)
@@ -199,7 +219,7 @@ async def upload_pdf(file: UploadFile = File(...)):
 
         # Cache document info in memory
         DOCUMENTS[doc_id] = {
-            "filename": file.filename,
+            "filename": safe_name,
             "path": saved_path,
             "size": file_size,
             "pages_count": len(docs),
@@ -210,7 +230,7 @@ async def upload_pdf(file: UploadFile = File(...)):
 
         return {
             "docId": doc_id,
-            "filename": file.filename,
+            "filename": safe_name,
             "size": file_size,
             "pages": len(docs),
             "characters": total_characters,
