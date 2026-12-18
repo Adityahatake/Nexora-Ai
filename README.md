@@ -163,6 +163,30 @@ npx pnpm run build
 
 ---
 
+## ☁️ Deployment (Hugging Face Spaces, free)
+
+Nexora ships as a single Docker container: the React app is built in one stage and served by FastAPI alongside the API on port `7860`.
+
+**Run the container locally:**
+```bash
+docker build -t nexora .
+docker run --rm -p 7860:7860 --env-file .env nexora
+```
+
+**Deploy:** create a Docker Space on Hugging Face, add the secrets below under *Settings → Variables and secrets*, then push this repo to the Space.
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `OPENAI_API_KEY` | ✅ | — | Embeddings |
+| `GROQ_API_KEY` | ✅ | — | Answer & quiz generation |
+| `GROQ_MODEL` | | `openai/gpt-oss-20b` | Groq model name |
+| `MAX_UPLOAD_MB` | | `25` | Max PDF upload size |
+| `ALLOWED_ORIGINS` | | `*` | Comma-separated CORS origins |
+
+> Uploaded files and the Chroma index live on ephemeral disk and reset when the Space restarts.
+
+---
+
 ## 📁 Repository Structure
 
 ```text
