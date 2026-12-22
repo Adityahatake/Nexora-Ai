@@ -1,13 +1,3 @@
----
-title: Nexora
-emoji: 📚
-colorFrom: yellow
-colorTo: red
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Nexora · RAG Book Assistant 📚🪡
 
 <div align="center">
@@ -163,27 +153,48 @@ npx pnpm run build
 
 ---
 
-## ☁️ Deployment (Hugging Face Spaces, free)
+## ☁️ Deployment (Render, free tier)
 
-Nexora ships as a single Docker container: the React app is built in one stage and served by FastAPI alongside the API on port `7860`.
+**Current status:** the deploy bundle is ready and tested offline, but it has **not been deployed yet**. It has not been run on Render, on Python 3.11, or with live OpenAI/Groq calls.
 
-**Run the container locally:**
+> Hugging Face Spaces is no longer used here: creating a Gradio or Docker Space on CPU now needs a paid plan, and Nexora has no GPU workload for ZeroGPU.
+
+The bundle lives on the [`deploy/render`](https://github.com/Adityahatake/Nexora-Ai/tree/deploy/render) branch: the backend, a prebuilt React UI, `render.yaml`, and an access guard that locks the whole site behind one secret.
+
+### Steps
+
+1. Sign in to [Render](https://render.com) and connect this GitHub repository.
+2. Choose **New → Blueprint**, select this repository, and set the branch to **`deploy/render`**.
+3. Enter these values when Render asks. Never commit them:
+
+   | Variable | Purpose |
+   |---|---|
+   | `OPENAI_API_KEY` | Embeddings |
+   | `GROQ_API_KEY` | Answers & quiz generation |
+   | `NEXORA_ACCESS_SECRET` | Site password. At least 16 characters; 32+ random ones recommended |
+
+4. Apply the Blueprint and wait for the build to finish.
+5. Check that `https://<your-service>.onrender.com/api/health` returns `{"status":"ok"}`.
+6. Open the site. When the browser asks you to sign in, type any username and use `NEXORA_ACCESS_SECRET` as the password.
+7. Upload a PDF, index it, ask a question, and generate a quiz.
+
+Optional variables: `GROQ_MODEL` (default `openai/gpt-oss-20b`), `MAX_UPLOAD_MB` (default `25`), `ALLOWED_ORIGINS` (default `*`).
+
+**If every page returns 503**, `NEXORA_ACCESS_SECRET` is missing or shorter than 16 characters.
+
+### Known limitations
+
+- **`main` has no access guard.** Don't expose it publicly; deploy the `deploy/render` branch instead.
+- Everyone with the secret shares one document index. Indexing a new PDF replaces the previous one, and a reset affects everyone.
+- There are no rate limits, so anyone with the secret can spend your API credit. Set a spending limit with your providers.
+- Free services sleep after 15 idle minutes, take about a minute to wake, and lose uploaded files on restart.
+
+### Run with Docker locally (optional, image not yet tested)
+
 ```bash
 docker build -t nexora .
-docker run --rm -p 7860:7860 --env-file .env nexora
+docker run --rm -p 127.0.0.1:7860:7860 --env-file .env nexora
 ```
-
-**Deploy:** create a Docker Space on Hugging Face, add the secrets below under *Settings → Variables and secrets*, then push this repo to the Space.
-
-| Variable | Required | Default | Purpose |
-|---|---|---|---|
-| `OPENAI_API_KEY` | ✅ | — | Embeddings |
-| `GROQ_API_KEY` | ✅ | — | Answer & quiz generation |
-| `GROQ_MODEL` | | `openai/gpt-oss-20b` | Groq model name |
-| `MAX_UPLOAD_MB` | | `25` | Max PDF upload size |
-| `ALLOWED_ORIGINS` | | `*` | Comma-separated CORS origins |
-
-> Uploaded files and the Chroma index live on ephemeral disk and reset when the Space restarts.
 
 ---
 
