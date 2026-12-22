@@ -1,0 +1,23 @@
+# Render Blueprint: free native-Python web service (no Docker, no GPU).
+services:
+  - type: web
+    name: nexora
+    runtime: python
+    plan: free
+    branch: deploy/render
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.11"
+      - key: ANONYMIZED_TELEMETRY
+        value: "False"
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: NEXORA_ACCESS_SECRET
+        sync: false
